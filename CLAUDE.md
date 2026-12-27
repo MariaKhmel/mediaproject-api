@@ -44,3 +44,5 @@ Check `src/helpers/` and `src/middleware/` before writing a new utility.
 - `PRD.md` — business rules, product scope, confirmed constraints. Read before
   adding a feature or changing a business rule.
 - `ROADMAP.md` — prioritised task list. Read before picking up new work.
+- `specs/` — feature specs. Read the relevant spec before implementing a
+  feature from ROADMAP.md.
