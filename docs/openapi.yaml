@@ -1,0 +1,625 @@
+openapi: 3.1.0
+info:
+  title: Mediateka API
+  version: 1.0.0
+  description: REST API for a personal media tracker — books, movies, series, and games.
+
+servers:
+  - url: http://localhost:3000
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+
+  schemas:
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        email:
+          type: string
+          format: email
+          example: user@example.com
+      required: [id, email]
+
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          minLength: 8
+          example: secret12
+      required: [email, password]
+      additionalProperties: false
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          minLength: 1
+          example: secret12
+      required: [email, password]
+      additionalProperties: false
+
+    MediaItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: The Witcher 3
+        type:
+          type: string
+          enum: [book, movie, series, game]
+          example: game
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+          example: planned
+        rating:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 5
+          description: Allowed only when status is `completed`. Cleared automatically when status changes away from `completed`.
+          example: null
+        completedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Set automatically on transition to `completed`; cleared on transition away from `completed`.
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        [id, title, type, status, rating, completedAt, createdAt, updatedAt]
+
+    CreateMediaRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Dune
+        type:
+          type: string
+          enum: [book, movie, series, game]
+          example: book
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+          default: planned
+          example: planned
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Allowed only when status is `completed`.
+      required: [title, type]
+      additionalProperties: false
+
+    UpdateMediaRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        type:
+          type: string
+          enum: [book, movie, series, game]
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Allowed only when the item's status is (or is being changed to) `completed`.
+      additionalProperties: false
+      description: At least one field is required.
+
+    PaginatedMedia:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaItem"
+        page:
+          type: integer
+          example: 1
+        perPage:
+          type: integer
+          example: 20
+        totalItems:
+          type: integer
+          example: 0
+        totalPages:
+          type: integer
+          example: 0
+      required: [items, page, perPage, totalItems, totalPages]
+
+    ValidationError:
+      type: object
+      description: Returned on 400 for schema validation failures and JSON parse errors.
+      properties:
+        message:
+          type: string
+          example: "email: Invalid email"
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            email: ["Invalid email"]
+      required: [message, errors]
+
+    HttpError:
+      type: object
+      description: Returned on non-400 HTTP errors (401, 404, 409, 500).
+      properties:
+        message:
+          type: string
+          example: Unauthorized
+      required: [message]
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created. Session cookie is set.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: session=abc123; Path=/; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              example:
+                message: "email: Invalid email"
+                errors:
+                  email: ["Invalid email"]
+        "409":
+          description: Email is already taken.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Email is already taken
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Logged in. Session cookie is set.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: session=abc123; Path=/; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              example:
+                message: "password: Required"
+                errors:
+                  password: ["Required"]
+        "401":
+          description: Invalid email or password.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Invalid email or password
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out
+      description: Clears the session cookie and invalidates the session. Returns 204 even without a cookie or with an invalid cookie.
+      responses:
+        "204":
+          description: Logged out (succeeds even without a valid session).
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current user
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Current user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Unauthorized
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+  /media:
+    get:
+      tags: [Media]
+      summary: List media items
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [planned, in_progress, completed]
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: perPage
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Paginated list of media items.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedMedia"
+        "400":
+          description: Validation error (invalid query params).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Unauthorized
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+    post:
+      tags: [Media]
+      summary: Create a media item
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMediaRequest"
+      responses:
+        "201":
+          description: Media item created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaItem"
+        "400":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              examples:
+                validation:
+                  summary: Field validation error
+                  value:
+                    message: "title: Required"
+                    errors:
+                      title: ["Required"]
+                ratingNotCompleted:
+                  summary: Rating on non-completed item
+                  value:
+                    message: "rating: Rating is allowed only for completed items"
+                    errors:
+                      rating: ["Rating is allowed only for completed items"]
+                jsonParse:
+                  summary: Malformed JSON body
+                  value:
+                    message: Unexpected token in JSON
+                    errors:
+                      body: ["Unexpected token in JSON"]
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Unauthorized
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+  /media/{id}:
+    get:
+      tags: [Media]
+      summary: Get a media item by ID
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "200":
+          description: Media item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaItem"
+        "400":
+          description: Validation error (invalid id).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Unauthorized
+        "404":
+          description: Media item not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Media item not found
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+    patch:
+      tags: [Media]
+      summary: Update a media item
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMediaRequest"
+      responses:
+        "200":
+          description: Updated media item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaItem"
+        "400":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              examples:
+                emptyBody:
+                  summary: Empty body (no fields)
+                  value:
+                    message: "At least one field is required"
+                    errors:
+                      body: ["At least one field is required"]
+                ratingNotCompleted:
+                  summary: Rating on non-completed item
+                  value:
+                    message: "rating: Rating is allowed only for completed items"
+                    errors:
+                      rating: ["Rating is allowed only for completed items"]
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Unauthorized
+        "404":
+          description: Media item not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Media item not found
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
+
+    delete:
+      tags: [Media]
+      summary: Delete a media item
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "204":
+          description: Media item deleted.
+        "400":
+          description: Validation error (invalid id).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Unauthorized
+        "404":
+          description: Media item not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Media item not found
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HttpError"
+              example:
+                message: Internal server error
