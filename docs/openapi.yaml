@@ -344,6 +344,13 @@ paths:
       security:
         - cookieAuth: []
       parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [book, movie, series, game]
+          description: Filter by media type. When omitted, items of all types are returned.
         - name: status
           in: query
           required: false

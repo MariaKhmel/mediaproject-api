@@ -121,6 +121,86 @@ describe("GET /media", () => {
     });
   });
 
+  it("filters items by type", async () => {
+    await agent.post("/media").send({ title: "Dune", type: "book" });
+    await agent.post("/media").send({ title: "Hades", type: "game" });
+    await agent.post("/media").send({ title: "Inception", type: "movie" });
+
+    const res = await agent.get("/media?type=book");
+
+    expect(res.body).toMatchObject({
+      items: [{ title: "Dune", type: "book" }],
+      totalItems: 1,
+      totalPages: 1,
+    });
+  });
+
+  it("returns empty list when no items match the type filter", async () => {
+    await agent.post("/media").send({ title: "Dune", type: "book" });
+
+    const res = await agent.get("/media?type=game");
+
+    expect(res.body).toMatchObject({
+      items: [],
+      totalItems: 0,
+      totalPages: 0,
+    });
+  });
+
+  it("combines type and status filters with AND logic", async () => {
+    await agent
+      .post("/media")
+      .send({ title: "Dune", type: "book", status: "completed", rating: 5 });
+    await agent
+      .post("/media")
+      .send({ title: "LOTR", type: "book", status: "planned" });
+    await agent
+      .post("/media")
+      .send({ title: "Hades", type: "game", status: "completed", rating: 4 });
+
+    const res = await agent.get("/media?type=book&status=completed");
+
+    expect(res.body).toMatchObject({
+      items: [{ title: "Dune", type: "book", status: "completed" }],
+      totalItems: 1,
+    });
+  });
+
+  it("combines type filter with sorting and pagination", async () => {
+    await agent
+      .post("/media")
+      .send({ title: "R1", type: "book", status: "completed", rating: 1 });
+    await agent
+      .post("/media")
+      .send({ title: "R5", type: "book", status: "completed", rating: 5 });
+    await agent
+      .post("/media")
+      .send({ title: "R3", type: "book", status: "completed", rating: 3 });
+    await agent
+      .post("/media")
+      .send({ title: "Other", type: "movie", status: "completed", rating: 4 });
+
+    const res = await agent.get(
+      "/media?type=book&sortBy=rating&page=1&perPage=2",
+    );
+
+    expect(res.body).toMatchObject({
+      items: [
+        { title: "R5", rating: 5 },
+        { title: "R3", rating: 3 },
+      ],
+      totalItems: 3,
+      totalPages: 2,
+    });
+  });
+
+  it("rejects an invalid type value", async () => {
+    const res = await agent.get("/media?type=podcast");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty("errors.type");
+  });
+
   it("filters items by status", async () => {
     await agent
       .post("/media")
