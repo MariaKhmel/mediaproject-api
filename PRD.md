@@ -49,11 +49,11 @@ None.
 
 ## Rules traced to code
 
-| # | Rule                      | Source                         | Lines                         |
-|---|---------------------------|--------------------------------|-------------------------------|
-| 1 | Rating requires completed | `src/media/completion-rule.ts` | 22-31                         |
-| 2 | completedAt automatic     | `src/media/completion-rule.ts` | 32, 43                        |
-| 3 | User isolation            | `src/media/media.service.ts`   | 46, 67-68, 100, 103, 120-121 |
-| 4 | Update ≥ 1 field          | `src/media/media.schema.ts`    | 25-29                         |
-| 5 | Duplicate email → 409     | `src/auth/auth.service.ts`     | 48-53                         |
-| 6 | Timing-safe login         | `src/auth/auth.service.ts`     | 13-14, 62-64                  |
+| #   | Rule                      | Source                         | Lines                        |
+| --- | ------------------------- | ------------------------------ | ---------------------------- |
+| 1   | Rating requires completed | `src/media/completion-rule.ts` | 22-31                        |
+| 2   | completedAt automatic     | `src/media/completion-rule.ts` | 32, 43                       |
+| 3   | User isolation            | `src/media/media.service.ts`   | 46, 67-68, 100, 103, 120-121 |
+| 4   | Update ≥ 1 field          | `src/media/media.schema.ts`    | 25-29                        |
+| 5   | Duplicate email → 409     | `src/auth/auth.service.ts`     | 48-53                        |
+| 6   | Timing-safe login         | `src/auth/auth.service.ts`     | 13-14, 62-64                 |

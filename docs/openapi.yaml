@@ -350,6 +350,21 @@ paths:
           schema:
             type: string
             enum: [planned, in_progress, completed]
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [rating]
+          description: Sort the list by the given field. When omitted the list is sorted by creation date (newest first).
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: Sort direction. Only used when `sortBy` is provided; ignored otherwise. Items with no rating always appear last.
         - name: page
           in: query
           required: false

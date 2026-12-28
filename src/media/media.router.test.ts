@@ -159,6 +159,141 @@ describe("GET /media", () => {
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty("errors.page");
   });
+
+  it("sorts by rating descending by default", async () => {
+    await agent
+      .post("/media")
+      .send({ title: "Low", type: "book", status: "completed", rating: 2 });
+    await agent
+      .post("/media")
+      .send({ title: "High", type: "book", status: "completed", rating: 5 });
+    await agent
+      .post("/media")
+      .send({ title: "Mid", type: "book", status: "completed", rating: 3 });
+
+    const res = await agent.get("/media?sortBy=rating");
+
+    const titles = (res.body as { items: { title: string }[] }).items.map(
+      (i) => i.title,
+    );
+    expect(titles).toEqual(["High", "Mid", "Low"]);
+  });
+
+  it("sorts by rating ascending when order=asc", async () => {
+    await agent
+      .post("/media")
+      .send({ title: "Low", type: "book", status: "completed", rating: 2 });
+    await agent
+      .post("/media")
+      .send({ title: "High", type: "book", status: "completed", rating: 5 });
+
+    const res = await agent.get("/media?sortBy=rating&order=asc");
+
+    const titles = (res.body as { items: { title: string }[] }).items.map(
+      (i) => i.title,
+    );
+    expect(titles).toEqual(["Low", "High"]);
+  });
+
+  it("puts null ratings last in descending order", async () => {
+    await agent.post("/media").send({ title: "Unrated", type: "book" });
+    await agent
+      .post("/media")
+      .send({ title: "Rated", type: "book", status: "completed", rating: 3 });
+
+    const res = await agent.get("/media?sortBy=rating");
+
+    const titles = (res.body as { items: { title: string }[] }).items.map(
+      (i) => i.title,
+    );
+    expect(titles).toEqual(["Rated", "Unrated"]);
+  });
+
+  it("puts null ratings last in ascending order", async () => {
+    await agent.post("/media").send({ title: "Unrated", type: "book" });
+    await agent
+      .post("/media")
+      .send({ title: "Rated", type: "book", status: "completed", rating: 1 });
+
+    const res = await agent.get("/media?sortBy=rating&order=asc");
+
+    const titles = (res.body as { items: { title: string }[] }).items.map(
+      (i) => i.title,
+    );
+    expect(titles).toEqual(["Rated", "Unrated"]);
+  });
+
+  it("sorts same-rating items by createdAt descending", async () => {
+    await agent
+      .post("/media")
+      .send({ title: "Older", type: "book", status: "completed", rating: 4 });
+    await agent
+      .post("/media")
+      .send({ title: "Newer", type: "book", status: "completed", rating: 4 });
+
+    const res = await agent.get("/media?sortBy=rating");
+
+    const titles = (res.body as { items: { title: string }[] }).items.map(
+      (i) => i.title,
+    );
+    expect(titles).toEqual(["Newer", "Older"]);
+  });
+
+  it("ignores order when sortBy is not provided", async () => {
+    await agent.post("/media").send({ title: "First", type: "book" });
+    await agent.post("/media").send({ title: "Second", type: "book" });
+
+    const res = await agent.get("/media?order=asc");
+
+    expect(res.status).toBe(200);
+    const titles = (res.body as { items: { title: string }[] }).items.map(
+      (i) => i.title,
+    );
+    expect(titles).toEqual(["Second", "First"]);
+  });
+
+  it("sorts by rating with status filter and pagination", async () => {
+    await agent
+      .post("/media")
+      .send({ title: "R1", type: "book", status: "completed", rating: 1 });
+    await agent
+      .post("/media")
+      .send({ title: "R5", type: "movie", status: "completed", rating: 5 });
+    await agent
+      .post("/media")
+      .send({ title: "R3", type: "game", status: "completed", rating: 3 });
+    await agent
+      .post("/media")
+      .send({ title: "Planned", type: "book", status: "planned" });
+
+    const res = await agent.get(
+      "/media?sortBy=rating&status=completed&page=1&perPage=2",
+    );
+
+    expect(res.body).toMatchObject({
+      items: [
+        { title: "R5", rating: 5 },
+        { title: "R3", rating: 3 },
+      ],
+      page: 1,
+      perPage: 2,
+      totalItems: 3,
+      totalPages: 2,
+    });
+  });
+
+  it("falls back to createdAt desc when all ratings are null", async () => {
+    await agent.post("/media").send({ title: "First", type: "book" });
+    await agent.post("/media").send({ title: "Second", type: "movie" });
+    await agent.post("/media").send({ title: "Third", type: "game" });
+
+    const res = await agent.get("/media?sortBy=rating");
+
+    const titles = (res.body as { items: { title: string }[] }).items.map(
+      (i) => i.title,
+    );
+    expect(titles).toEqual(["Third", "Second", "First"]);
+  });
 });
 
 describe("another user's items", () => {
